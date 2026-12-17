@@ -404,6 +404,15 @@ button, .category-card, #menuGrid article, a[href], .quick-pick-card {
         <label class="block"><span class="text-sm font-bold">Order notes</span><input id="customerNotes" class="mt-2 w-full border rounded-xl px-4 py-3" placeholder="Less spicy, etc."></label>
       </div>
       <div class="rounded-2xl bg-green-50 border border-green-200 p-5"><div class="font-black text-green-800">🚚 £1.50 Delivery Charge</div><p class="text-sm text-green-700 mt-1">A £1.50 delivery charge is added automatically to every order.</p></div>
+      <div class="rounded-2xl border border-gray-200 p-5">
+        <label for="couponInput" class="block text-sm font-black">Have a coupon code?</label>
+        <div class="mt-2 flex gap-2">
+          <input id="couponInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" class="min-w-0 flex-1 border rounded-xl px-4 py-3 uppercase outline-none focus:border-red-400" placeholder="Enter coupon code" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
+          <button type="button" onclick="applyCoupon()" class="px-5 py-3 rounded-xl bg-gray-900 text-white font-bold">Apply</button>
+        </div>
+        <p id="couponMessage" class="text-sm mt-2" role="status" aria-live="polite"></p>
+        <button id="removeCouponButton" type="button" onclick="removeCoupon()" class="hidden mt-2 text-sm font-bold text-red-600 underline">Remove coupon</button>
+      </div>
       <div id="checkoutSummary" class="rounded-2xl bg-gray-50 p-5"></div>
       <button class="w-full py-4 rounded-full bg-red-600 hover:bg-red-700 text-white font-black text-lg">Place Order — Send on WhatsApp</button>
     </form>
@@ -628,6 +637,8 @@ const MENU=[
 localStorage.removeItem("biteuk_cart"); localStorage.removeItem("vishal_tiffin_cart"); let cart=JSON.parse(localStorage.getItem("vishal_tiffin_cart")||"[]");
 let activeCat="All";
 let activeAud="all";
+let appliedCoupon=null;
+const COUPONS={SAVE5:5,SAVE10:10,SAVE15:15};
 
 const AUD_INFO={
  all:{label:"All Items",emoji:"🍽️",tint:""},
@@ -759,7 +770,26 @@ function change(id,d){
  const x=cart.find(i=>String(i.id)===String(id));if(!x)return;x.qty+=d;if(x.qty<=0)cart=cart.filter(i=>String(i.id)!==String(id));save();renderCart();
 }
 function total(){return cart.reduce((a,x)=>a+(x.price==null?0:x.price*x.qty),0);}
-function grandTotal(){const sub=total();return cart.length?sub+deliveryFee(sub):0;}
+function couponDiscount(sub=total()){return appliedCoupon?Math.round(sub*appliedCoupon.percent)/100:0;}
+function applyCoupon(){
+ const input=document.getElementById("couponInput"),message=document.getElementById("couponMessage");
+ const code=(input.value||"").trim().toUpperCase();
+ if(!code){message.textContent="Please enter a coupon code.";message.className="text-sm mt-2 text-red-600";return;}
+ if(!Object.prototype.hasOwnProperty.call(COUPONS,code)){appliedCoupon=null;message.textContent="Invalid coupon code. Please check and try again.";message.className="text-sm mt-2 text-red-600";document.getElementById("removeCouponButton").classList.add("hidden");document.getElementById("checkoutSummary").innerHTML=summaryHTML();return;}
+ appliedCoupon={code,percent:COUPONS[code]};
+ message.textContent=code+" applied — "+COUPONS[code]+"% discount added!";message.className="text-sm mt-2 text-green-700 font-bold";
+ document.getElementById("removeCouponButton").classList.remove("hidden");
+ document.getElementById("checkoutSummary").innerHTML=summaryHTML();
+}
+function removeCoupon(){
+ appliedCoupon=null;
+ const input=document.getElementById("couponInput"),message=document.getElementById("couponMessage");
+ if(input)input.value="";
+ if(message){message.textContent="Coupon removed.";message.className="text-sm mt-2 text-gray-500";}
+ const remove=document.getElementById("removeCouponButton");if(remove)remove.classList.add("hidden");
+ const summary=document.getElementById("checkoutSummary");if(summary)summary.innerHTML=summaryHTML();
+}
+function grandTotal(){const sub=total();return cart.length?sub-couponDiscount(sub)+deliveryFee(sub):0;}
 function openCart(){document.getElementById("cartOverlay").classList.remove("hidden");document.getElementById("cartDrawer").classList.remove("hidden");renderCart();}
 function closeCart(){document.getElementById("cartOverlay").classList.add("hidden");document.getElementById("cartDrawer").classList.add("hidden");}
 function renderCart(){
@@ -783,7 +813,7 @@ function startCheckout(){
  if(!cart.length)return;closeCart();document.getElementById("checkoutSummary").innerHTML=summaryHTML();document.getElementById("checkoutModal").classList.remove("hidden");
 }
 function closeCheckout(){document.getElementById("checkoutModal").classList.add("hidden");}
-function summaryHTML(){const sub=total(),fee=deliveryFee(sub);return `<div class="flex justify-between font-bold"><span>Order summary</span><span>${money(sub)}</span></div><div class="mt-3 space-y-2 text-sm text-gray-600">${cart.map(x=>`<div class="flex justify-between"><span>${x.qty} × ${x.name}</span><span>${money(x.qty*x.price)}</span></div>`).join("")}</div><div class="border-t mt-3 pt-3 space-y-2"><div class="flex justify-between"><span>Food total</span><span>${money(sub)}</span></div><div class="flex justify-between"><span>Delivery</span><span>${fee===0?"FREE":money(fee)}</span></div><div class="pt-2 flex justify-between font-black text-lg"><span>Total</span><span>${money(sub+fee)}</span></div></div>`;}
+function summaryHTML(){const sub=total(),fee=deliveryFee(sub),discount=couponDiscount(sub),payable=sub-discount+fee;return `<div class="flex justify-between font-bold"><span>Order summary</span><span>${money(sub)}</span></div><div class="mt-3 space-y-2 text-sm text-gray-600">${cart.map(x=>`<div class="flex justify-between"><span>${x.qty} × ${x.name}</span><span>${money(x.qty*x.price)}</span></div>`).join("")}</div><div class="border-t mt-3 pt-3 space-y-2"><div class="flex justify-between"><span>Food total</span><span>${money(sub)}</span></div>${appliedCoupon?`<div class="flex justify-between text-green-700"><span>Coupon ${appliedCoupon.code} (${appliedCoupon.percent}% off)</span><span>−${money(discount)}</span></div>`:""}<div class="flex justify-between"><span>Delivery</span><span>${fee===0?"FREE":money(fee)}</span></div><div class="pt-2 flex justify-between font-black text-lg"><span>Total</span><span>${money(payable)}</span></div></div>`;}
 function buildWhatsAppMessage(order){
  const lines=[];
  lines.push("🍽️ *NEW VISHAL TIFFIN SERVICE RUGBY ORDER*");
@@ -796,6 +826,8 @@ function buildWhatsAppMessage(order){
  order.items.forEach(x => lines.push(`• ${x.qty} × ${x.name} — ${money(x.qty*x.price)}`));
  lines.push("");
  lines.push(`*Food total:* ${money(order.foodTotal)}`);
+  if(order.couponCode) lines.push(`*Coupon:* ${order.couponCode} (${order.couponPercent}% off)`);
+  if(order.discount>0) lines.push(`*Discount:* −${money(order.discount)}`);
   if(order.foodTotal>=30) lines.push("🥤 *FREE DRINK:* One complimentary drink has been added to the cart. Please include any drink with the order.");
  lines.push(`🚚 *Delivery:* ${order.delivery===0?"FREE":money(order.delivery)}`);
  lines.push(`*Order total:* ${money(order.total)}`);
@@ -851,7 +883,7 @@ function placeOrder(e){
   if(!name||!phone||!address){toast("Please complete your name, phone and delivery address.");return;}
 
   const orderNo="VT"+Date.now().toString().slice(-7);
-  const foodTotal=total();
+  const foodTotal=total(),discount=couponDiscount(foodTotal),delivery=deliveryFee(foodTotal);
   // Keep order data small: cart entries contain embedded base64 food photos,
   // which can exceed the browser's localStorage quota if copied into the order.
   const order={
@@ -859,7 +891,7 @@ function placeOrder(e){
    landmark:document.getElementById("customerLandmark").value.trim(),
    notes:document.getElementById("customerNotes").value.trim(),
    items:cart.map(x=>({id:x.id,name:String(x.name||"Item"),price:Number(x.price)||0,qty:Number(x.qty)||1})),
-   foodTotal,delivery:deliveryFee(foodTotal),total:foodTotal+deliveryFee(foodTotal),
+   foodTotal,couponCode:appliedCoupon?appliedCoupon.code:null,couponPercent:appliedCoupon?appliedCoupon.percent:0,discount,delivery,total:foodTotal-discount+delivery,
    payment:"Cash on Delivery",time:new Date().toLocaleString("en-GB")
   };
   const whatsappUrl=`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildWhatsAppMessage(order))}`;
@@ -879,8 +911,8 @@ function placeOrder(e){
     localStorage.setItem("vishal_tiffin_whatsapp_pending","1");
    } catch(_){ toast("WhatsApp opened with your order. Please send the message there to complete the order."); }
   }
-  cart=[];
-  try{save();}catch(_){try{localStorage.removeItem("vishal_tiffin_cart");}catch(__){} updateCartCount();}
+   cart=[];appliedCoupon=null;
+   try{save();}catch(_){try{localStorage.removeItem("vishal_tiffin_cart");}catch(__){} updateCartCount();}
   renderCart();
   closeCheckout();
   setTimeout(showWhatsAppConfirmation,900);
