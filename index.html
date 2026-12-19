@@ -268,6 +268,18 @@ button, .category-card, #menuGrid article, a[href], .quick-pick-card {
 </head>
 <body>
 
+<section id="stripeReturnPanel" class="hidden max-w-3xl mx-auto mt-5 mb-4 px-5 py-5 rounded-2xl bg-white border border-gray-200 shadow-sm" aria-live="polite">
+  <h2 id="stripeReturnTitle" class="text-xl font-black">Online payment</h2>
+  <p id="stripeReturnText" class="mt-2 text-sm text-gray-700"></p>
+  <pre id="stripePreview" class="hidden mt-4 p-4 rounded-xl bg-gray-50 text-sm whitespace-pre-wrap break-words"></pre>
+  <div class="flex flex-wrap gap-2 mt-4">
+    <button id="stripeResume" type="button" onclick="paymentAction('resume')" class="hidden rounded-full px-4 py-3 bg-red-600 text-white font-bold">Resume checkout</button>
+    <button id="stripeCheck" type="button" onclick="paymentAction('check')" class="hidden rounded-full px-4 py-3 bg-gray-100 font-bold">Check payment</button>
+    <button id="stripeCancel" type="button" onclick="paymentAction('cancel')" class="hidden rounded-full px-4 py-3 bg-gray-100 font-bold">Cancel unpaid checkout</button>
+    <button id="stripeSend" type="button" onclick="sendPaidOrder()" class="hidden rounded-full px-5 py-3 bg-green-600 text-white font-bold">Send order on WhatsApp</button>
+    <button id="stripeDone" type="button" onclick="finishPaidOrder()" class="hidden rounded-full px-4 py-3 bg-gray-100 font-bold">I've sent my order</button>
+  </div>
+</section>
 <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center gap-5">
     <button onclick="goHome()" class="flex items-center gap-3 shrink-0">
@@ -392,7 +404,7 @@ button, .category-card, #menuGrid article, a[href], .quick-pick-card {
 
 <div id="checkoutModal" class="hidden fixed inset-0 z-[80] bg-black/60 p-4 overflow-y-auto">
   <div class="modal bg-white max-w-3xl mx-auto my-8 rounded-[2rem] overflow-hidden shadow-2xl">
-    <div class="p-6 md:p-8 border-b flex justify-between items-start"><div><p class="text-red-600 text-xs font-black uppercase tracking-widest">Checkout</p><h2 class="text-3xl font-black mt-1">Place your order</h2><p class="text-gray-500 text-sm mt-2">Delivery: <b>£1.50 per order</b></p></div><button onclick="closeCheckout()" class="w-10 h-10 rounded-full bg-gray-100">✕</button></div>
+    <div class="p-6 md:p-8 border-b flex justify-between items-start"><div><p class="text-red-600 text-xs font-black uppercase tracking-widest">Checkout</p><h2 class="text-3xl font-black mt-1">Place your order</h2><p class="text-gray-500 text-sm mt-2">Delivery: <b>£1.50 for orders of £20 or less; FREE above £20</b></p></div><button onclick="closeCheckout()" class="w-10 h-10 rounded-full bg-gray-100">✕</button></div>
     <form id="checkoutForm" onsubmit="placeOrder(event)" class="p-6 md:p-8 space-y-6">
       <div class="grid md:grid-cols-2 gap-4">
         <label class="block"><span class="text-sm font-bold">Full name *</span><input required id="customerName" class="mt-2 w-full border rounded-xl px-4 py-3 outline-none focus:border-red-400" placeholder="Your name"></label>
@@ -403,18 +415,24 @@ button, .category-card, #menuGrid article, a[href], .quick-pick-card {
         <label class="block"><span class="text-sm font-bold">Landmark</span><input id="customerLandmark" class="mt-2 w-full border rounded-xl px-4 py-3" placeholder="Optional"></label>
         <label class="block"><span class="text-sm font-bold">Order notes</span><input id="customerNotes" class="mt-2 w-full border rounded-xl px-4 py-3" placeholder="Less spicy, etc."></label>
       </div>
-      <div class="rounded-2xl bg-green-50 border border-green-200 p-5"><div class="font-black text-green-800">🚚 £1.50 Delivery Charge</div><p class="text-sm text-green-700 mt-1">A £1.50 delivery charge is added automatically to every order.</p></div>
+      <div class="rounded-2xl bg-green-50 border border-green-200 p-5"><div class="font-black text-green-800">🚚 £1.50 Delivery Charge</div><p class="text-sm text-green-700 mt-1">Delivery is £1.50 for orders of £20 or less and free above £20 (before coupons).</p></div>
       <div class="rounded-2xl border border-gray-200 p-5">
         <label for="couponInput" class="block text-sm font-black">Have a coupon code?</label>
         <div class="mt-2 flex gap-2">
           <input id="couponInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" class="min-w-0 flex-1 border rounded-xl px-4 py-3 uppercase outline-none focus:border-red-400" placeholder="Enter coupon code" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}">
-          <button type="button" onclick="applyCoupon()" class="px-5 py-3 rounded-xl bg-gray-900 text-white font-bold">Apply</button>
+          <button id="couponApplyButton" type="button" onclick="applyCoupon()" class="px-5 py-3 rounded-xl bg-gray-900 text-white font-bold disabled:opacity-50">Apply</button>
         </div>
         <p id="couponMessage" class="text-sm mt-2" role="status" aria-live="polite"></p>
         <button id="removeCouponButton" type="button" onclick="removeCoupon()" class="hidden mt-2 text-sm font-bold text-red-600 underline">Remove coupon</button>
       </div>
       <div id="checkoutSummary" class="rounded-2xl bg-gray-50 p-5"></div>
-      <button class="w-full py-4 rounded-full bg-red-600 hover:bg-red-700 text-white font-black text-lg">Place Order — Send on WhatsApp</button>
+      <fieldset class="rounded-2xl border border-gray-200 p-5 space-y-3">
+        <legend class="text-sm font-black px-1">Payment method</legend>
+        <label class="flex items-start gap-3"><input id="liveCod" name="paymentMethod" type="radio" checked class="mt-1 accent-red-600"> <span><b>Cash on delivery</b><span class="block text-sm text-gray-500">Send your order on WhatsApp and pay on delivery.</span></span></label>
+        <label class="flex items-start gap-3"><input id="liveOnline" name="paymentMethod" type="radio" disabled class="mt-1 accent-red-600"> <span><b>Pay online securely</b><span id="liveAvailability" class="block text-sm text-gray-500">Checking payment availability…</span></span></label>
+      </fieldset>
+      <p id="stripeNotice" class="hidden text-sm" role="status" aria-live="polite"></p>
+      <button id="stripePay" type="submit" class="w-full py-4 rounded-full bg-red-600 hover:bg-red-700 text-white font-black text-lg disabled:opacity-50">Continue with order</button>
     </form>
   </div>
 </div>
@@ -422,7 +440,7 @@ button, .category-card, #menuGrid article, a[href], .quick-pick-card {
 <div id="successModal" class="hidden fixed inset-0 z-[90] bg-black/60 p-4 overflow-y-auto">
   <div class="modal bg-white max-w-xl mx-auto my-16 rounded-[2rem] p-7 md:p-10 text-center shadow-2xl">
     <div class="w-20 h-20 rounded-full bg-green-100 text-green-600 grid place-items-center text-4xl mx-auto">✓</div>
-    <h2 class="text-3xl font-black mt-5">Order placed!</h2>
+    <h2 id="orderSuccessHeading" class="text-3xl font-black mt-5">Order summary</h2>
     <p id="successText" class="text-gray-500 mt-2"></p>
     <div id="orderDetails" class="text-left bg-gray-50 rounded-2xl p-5 mt-6"></div>
     <button id="whatsappOrderBtn" onclick="sendLastOrderToWhatsApp()" class="mt-6 w-full py-3.5 rounded-full bg-green-600 hover:bg-green-700 text-white font-bold">💬 Send Order on WhatsApp</button><button onclick="closeSuccess()" class="mt-3 w-full py-3.5 rounded-full bg-gray-100 text-gray-900 font-bold">Continue browsing</button>
@@ -638,7 +656,7 @@ localStorage.removeItem("biteuk_cart"); localStorage.removeItem("vishal_tiffin_c
 let activeCat="All";
 let activeAud="all";
 let appliedCoupon=null;
-const COUPONS={SAVE5:5,SAVE10:10,SAVE15:15};
+// Coupon percentages are returned by the private payment service, not hardcoded.
 
 const AUD_INFO={
  all:{label:"All Items",emoji:"🍽️",tint:""},
@@ -771,15 +789,33 @@ function change(id,d){
 }
 function total(){return cart.reduce((a,x)=>a+(x.price==null?0:x.price*x.qty),0);}
 function couponDiscount(sub=total()){return appliedCoupon?Math.round(sub*appliedCoupon.percent)/100:0;}
-function applyCoupon(){
- const input=document.getElementById("couponInput"),message=document.getElementById("couponMessage");
- const code=(input.value||"").trim().toUpperCase();
+async function applyCoupon(){
+ if(stripeBusy)return;
+ const input=byId("couponInput"),message=byId("couponMessage");
+ const code=input.value.trim().toUpperCase();
  if(!code){message.textContent="Please enter a coupon code.";message.className="text-sm mt-2 text-red-600";return;}
- if(!Object.prototype.hasOwnProperty.call(COUPONS,code)){appliedCoupon=null;message.textContent="Invalid coupon code. Please check and try again.";message.className="text-sm mt-2 text-red-600";document.getElementById("removeCouponButton").classList.add("hidden");document.getElementById("checkoutSummary").innerHTML=summaryHTML();return;}
- appliedCoupon={code,percent:COUPONS[code]};
- message.textContent=code+" applied — "+COUPONS[code]+"% discount added!";message.className="text-sm mt-2 text-green-700 font-bold";
- document.getElementById("removeCouponButton").classList.remove("hidden");
- document.getElementById("checkoutSummary").innerHTML=summaryHTML();
+ if(!/^[A-Z0-9]{3,20}$/.test(code)){message.textContent="Invalid coupon code.";message.className="text-sm mt-2 text-red-600";return;}
+ appliedCoupon=null;
+ byId("removeCouponButton").classList.add("hidden");
+ byId("checkoutSummary").innerHTML=summaryHTML();
+ message.textContent="Checking coupon…";message.className="text-sm mt-2 text-gray-500";
+ setBusy(true);
+ try{
+  if(location.origin!==LIVE_SITE)throw Error("Coupons are available on the Cloudflare website only.");
+  const q=await paymentRequest("/quote",{items:cartPayload(),coupon:code});
+  if(q.code!==code||![5,10,15].includes(q.percent))throw Error("Coupon was not verified.");
+  checkQuote(q,q.percent);
+  if(input.value.trim().toUpperCase()!==code)throw Error("Coupon changed. Apply it again.");
+  appliedCoupon={code,percent:q.percent};
+  message.textContent=code+" applied — "+q.percent+"% discount added!";
+  message.className="text-sm mt-2 text-green-700 font-bold";
+  byId("removeCouponButton").classList.remove("hidden");
+ }catch(e){
+  appliedCoupon=null;message.textContent=e.message||"Coupon could not be verified.";
+  message.className="text-sm mt-2 text-red-600";
+ }finally{
+  byId("checkoutSummary").innerHTML=summaryHTML();setBusy(false);
+ }
 }
 function removeCoupon(){
  appliedCoupon=null;
@@ -810,7 +846,7 @@ function renderCart(){
  <div class="text-center text-xs text-gray-400 mt-3">🚚 £1.50 delivery on orders £20 or less · FREE delivery above £20<div class="mt-2 text-center text-xs font-bold text-amber-700">🥤 Free drink automatically added at £30+</div></div>`:"";
 }
 function startCheckout(){
- if(!cart.length)return;closeCart();document.getElementById("checkoutSummary").innerHTML=summaryHTML();document.getElementById("checkoutModal").classList.remove("hidden");
+ if(!cart.length)return;closeCart();document.getElementById("checkoutSummary").innerHTML=summaryHTML();document.getElementById("checkoutModal").classList.remove("hidden");refreshLiveAvailability();
 }
 function closeCheckout(){document.getElementById("checkoutModal").classList.add("hidden");}
 function summaryHTML(){const sub=total(),fee=deliveryFee(sub),discount=couponDiscount(sub),payable=sub-discount+fee;return `<div class="flex justify-between font-bold"><span>Order summary</span><span>${money(sub)}</span></div><div class="mt-3 space-y-2 text-sm text-gray-600">${cart.map(x=>`<div class="flex justify-between"><span>${x.qty} × ${x.name}</span><span>${money(x.qty*x.price)}</span></div>`).join("")}</div><div class="border-t mt-3 pt-3 space-y-2"><div class="flex justify-between"><span>Food total</span><span>${money(sub)}</span></div>${appliedCoupon?`<div class="flex justify-between text-green-700"><span>Coupon ${appliedCoupon.code} (${appliedCoupon.percent}% off)</span><span>−${money(discount)}</span></div>`:""}<div class="flex justify-between"><span>Delivery</span><span>${fee===0?"FREE":money(fee)}</span></div><div class="pt-2 flex justify-between font-black text-lg"><span>Total</span><span>${money(payable)}</span></div></div>`;}
@@ -819,6 +855,9 @@ function buildWhatsAppMessage(order){
  lines.push("🍽️ *NEW VISHAL TIFFIN SERVICE RUGBY ORDER*");
  lines.push("");
  lines.push(`*Order:* ${order.number}`);
+ lines.push(`*Payment:* ${order.payment || "Cash on Delivery"}`);
+ if(order.paymentIntent)lines.push(`*Stripe payment reference:* ${order.paymentIntent}`);
+ if(order.paymentIntent)lines.push("Merchant: verify this reference and the order in Stripe/D1 before preparing.");
  lines.push(`*Customer:* ${order.name}`);
  lines.push(`*Phone:* ${order.phone}`);
  lines.push("");
@@ -866,12 +905,15 @@ function confirmWhatsAppSent(){
  const raw=localStorage.getItem("vishal_tiffin_last_order");
  if(!raw)return;
  const order=JSON.parse(raw);
- document.getElementById("successText").textContent=`Thank you, ${order.name}. Your order ${order.number} has been placed successfully and sent to Vishal Tiffin Service Rugby on WhatsApp.`;
+ document.getElementById("orderSuccessHeading").textContent="Order sent";
+ document.getElementById("orderDetails").textContent=buildWhatsAppMessage(order);
+ document.getElementById("orderDetails").style.whiteSpace="pre-wrap";
+ document.getElementById("successText").textContent=`Thank you, ${order.name}. You confirmed sending order ${order.number} on WhatsApp. Please wait for the shop to confirm.`;
  document.getElementById("whatsappOrderBtn").classList.add("hidden");
  document.getElementById("successModal").classList.remove("hidden");
 }
 
-function placeOrder(e){
+function placeCashOrder(e){
  e.preventDefault();
  try {
   if(!cart.length){toast("Your cart is empty. Add items before placing an order.");return;}
@@ -919,6 +961,275 @@ function placeOrder(e){
  } catch(err) {
   console.error("Order preparation failed:",err);
   toast("We couldn't prepare the order. Please try again. If it keeps happening, refresh the page and try once more.");
+ }
+}
+
+// Production payment client. Card details are collected only on Stripe Checkout.
+const PAYMENT_API="https://vishal-tiffin-payment-live.akshattyagi0543.workers.dev";
+const LIVE_SITE="https://website.akshattyagi0543.workers.dev";
+const ATTEMPT_KEY="vt_stripe_live_attempt_v1";
+let stripeBusy=false, liveAvailable=false, verifiedPaid=null, stagedCashOrder=null;
+const byId=id=>document.getElementById(id);
+
+function stripeNotice(message,error=false){
+ const node=byId("stripeNotice");
+ node.textContent=message;
+ node.className=(message?"":"hidden ")+"text-sm "+(error?"text-red-700":"text-gray-700");
+}
+function attempt(){
+ try{return JSON.parse(sessionStorage.getItem(ATTEMPT_KEY)||"null");}
+ catch{return null;}
+}
+function keepAttempt(a){sessionStorage.setItem(ATTEMPT_KEY,JSON.stringify(a));}
+function clearAttempt(){sessionStorage.removeItem(ATTEMPT_KEY);}
+function randomToken(){
+ return Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");
+}
+function paymentPanel(message,title="Online payment"){
+ byId("stripeReturnPanel").classList.remove("hidden");
+ byId("stripeReturnTitle").textContent=title;
+ byId("stripeReturnText").textContent=message;
+}
+function scrollPaymentPanel(){
+ byId("stripeReturnPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function setPaymentActions(pending,paid=false,review=false){
+ for(const id of ["stripeResume","stripeCheck","stripeCancel"]){
+  byId(id).classList.toggle("hidden",!(pending||review&&id==="stripeCheck"));
+ }
+ for(const id of ["stripeSend","stripeDone"])byId(id).classList.toggle("hidden",!paid);
+ byId("stripePreview").classList.toggle("hidden",!paid);
+}
+function setBusy(b){
+ stripeBusy=b;
+ for(const id of ["stripePay","stripeResume","stripeCancel","stripeCheck",
+    "stripeSend","stripeDone","couponApplyButton","couponInput","removeCouponButton","liveCod"]){
+  byId(id).disabled=b;
+ }
+ byId("liveOnline").disabled=b||!liveAvailable;
+}
+async function refreshLiveAvailability(){
+ const el=byId("liveAvailability"),online=byId("liveOnline");
+ if(location.origin!==LIVE_SITE){
+  liveAvailable=false;online.disabled=true;byId("liveCod").checked=true;
+  el.textContent="Online payment is available on our Cloudflare website.";
+  byId("couponApplyButton").disabled=true;return false;
+ }
+ try{
+  const r=await fetch(PAYMENT_API+"/",{cache:"no-store"});
+  const value=await r.json();
+  liveAvailable=r.ok&&value.mode==="live"&&value.newPaymentsEnabled===true;
+ }catch{liveAvailable=false;}
+ online.disabled=stripeBusy||!liveAvailable;
+ if(!liveAvailable)byId("liveCod").checked=true;
+ el.textContent=liveAvailable?"Debit or credit card, Apple Pay or Link when supported.":"Currently unavailable — cash on delivery is available.";
+ return liveAvailable;
+}
+async function paymentRequest(path,data){
+ const res=await fetch(PAYMENT_API+path,{
+  method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)
+ });
+ let result;
+ try{result=await res.json();}catch{throw Error("Payment service did not return a valid response.");}
+ if(!res.ok){
+  const e=Error(result.error||"Payment service unavailable.");
+  e.status=res.status;throw e;
+ }
+ return result;
+}
+function cartPayload(){
+ if(!cart.length||!cart.every(x=>x.id===FREE_DRINK_ID||x.dbId)){
+  throw Error("Live menu not loaded. Refresh the page, wait for the menu, and add your food again.");
+ }
+ return cart.filter(x=>x.id!==FREE_DRINK_ID).map(x=>({
+  dbId:x.dbId,qty:x.qty,
+  drink:String(x.id).endsWith("-water")?"water":String(x.id).endsWith("-cold")?"cold":""
+ }));
+}
+function checkQuote(q,percent){
+ const subtotal=Math.round(total()*100);
+ const discount=Math.round(subtotal*percent/100);
+ const delivery=subtotal>2000?0:150;
+ if(q.subtotal!==subtotal||q.discount!==discount||q.delivery!==delivery||
+   q.total!==subtotal-discount+delivery||q.percent!==percent){
+  throw Error("Menu prices changed. Refresh your cart before ordering.");
+ }
+}
+function currentCustomer(){
+ const data={name:byId("customerName").value.trim(),phone:byId("customerPhone").value.trim(),
+   address:byId("customerAddress").value.trim(),landmark:byId("customerLandmark").value.trim(),
+   notes:byId("customerNotes").value.trim()};
+ if(!data.name||!data.phone||!data.address)throw Error("Please complete your name, phone and delivery address.");
+ if(data.name.length>100||data.phone.length>40||data.address.length>500||
+    data.landmark.length>150||data.notes.length>300)throw Error("Please shorten the customer or order details.");
+ return data;
+}
+function stripeRedirect(url){
+ const u=new URL(url);
+ if(u.origin!=="https://checkout.stripe.com")throw Error("Checkout address could not be verified.");
+ location.assign(u.href);
+}
+function resetCartAfterOrder(){
+ cart=[];appliedCoupon=null;
+ try{save();}catch{try{localStorage.removeItem("vishal_tiffin_cart");}catch{}updateCartCount();}
+ renderCart();closeCheckout();
+ byId("couponInput").value="";
+ byId("couponMessage").textContent="";
+ byId("removeCouponButton").classList.add("hidden");
+}
+function normalizedOrder(order,customer=order){
+ return {
+  number:order.number||("VT"+crypto.randomUUID()),
+  name:customer.name,phone:customer.phone,address:customer.address,
+  landmark:customer.landmark,notes:customer.notes,
+  items:order.items.map(x=>({name:x.name,price:x.pence/100,qty:x.qty})),
+  foodTotal:order.subtotal/100,couponCode:order.code||null,couponPercent:order.percent,
+  discount:order.discount/100,delivery:order.delivery/100,total:order.total/100,
+  payment:order.payment||"Cash on Delivery",paymentIntent:order.paymentIntent||null,
+  time:order.time||new Date().toLocaleString("en-GB",{timeZone:"Europe/London"})
+ };
+}
+function showPaid(order){
+ if(!order||!order.paymentIntent||!order.number||order.payment!=="Stripe — PAID")
+  throw Error("Order payment could not be verified. Contact the shop.");
+ verifiedPaid=normalizedOrder(order);
+ // Preserve only the capability reference, not the customer payload, after payment.
+ const a=attempt();
+ if(a){try{keepAttempt({requestId:a.requestId,token:a.token,verified:true});}catch{}}
+ paymentPanel("Payment verified: "+money(verifiedPaid.total)+". Please send your order on WhatsApp so the shop can confirm and prepare it.","Payment successful");
+ setPaymentActions(false,true);
+ byId("stripePreview").textContent=buildWhatsAppMessage(verifiedPaid).replace(/\*/g,"");
+ resetCartAfterOrder();
+ history.replaceState(null,"",location.pathname);
+ scrollPaymentPanel();
+}
+function sendPaidOrder(){
+ if(!verifiedPaid)return;
+ const u="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(buildWhatsAppMessage(verifiedPaid));
+ window.open(u,"_blank","noopener,noreferrer");
+}
+function finishPaidOrder(){
+ if(!verifiedPaid)return;
+ if(!confirm("Have you actually sent the order on WhatsApp? Please make sure the shop receives your paid order."))return;
+ clearAttempt();verifiedPaid=null;setPaymentActions(false);
+ byId("stripePreview").textContent="";
+ paymentPanel("Thank you. Please wait for the shop to confirm your order on WhatsApp.","Payment complete");
+}
+async function handleResult(result,redirect=false){
+ if(result.status==="paid"){showPaid(result.order);return;}
+ if(result.status==="review"){
+  verifiedPaid=null;setPaymentActions(false,false,true);
+  paymentPanel(result.message||"This payment requires review. Contact the shop before ordering again.","Payment requires review");
+  scrollPaymentPanel();return;
+ }
+ if(result.status==="expired"){
+  clearAttempt();verifiedPaid=null;setPaymentActions(false);
+  paymentPanel("The unpaid checkout was cancelled or expired. You can start a fresh order.");
+  history.replaceState(null,"",location.pathname);return;
+ }
+ if(result.status!=="pending")throw Error("Unknown payment status.");
+ setPaymentActions(true);
+ paymentPanel(result.message||"Payment is not confirmed. Resume, check its status, or cancel the unpaid checkout.");
+ if(redirect&&result.url)stripeRedirect(result.url);
+}
+async function paymentAction(action){
+ if(stripeBusy)return;
+ const a=attempt();
+ if(!a){paymentPanel("No saved payment reference in this browser tab. Contact the shop if you paid.");setPaymentActions(false);return;}
+ setBusy(true);
+ try{
+  let result;
+  if(action==="resume"&&!a.verified)result=await paymentRequest("/create-checkout-session",a);
+  else result=await paymentRequest(action==="cancel"?"/cancel-payment":"/payment-status",{requestId:a.requestId,token:a.token});
+  await handleResult(result,action==="resume");
+ }catch(e){
+  paymentPanel(e.message+" Keep this tab open. Don't start another payment until the existing attempt is checked.");
+  scrollPaymentPanel();
+ }finally{setBusy(false);}
+}
+function showCashWithCoupon(order){
+ stagedCashOrder=order;
+ try{localStorage.setItem("vishal_tiffin_last_order",JSON.stringify(order));}catch{}
+ resetCartAfterOrder();
+ byId("orderSuccessHeading").textContent="Ready to send";
+ byId("successText").textContent="Send your order on WhatsApp to complete your cash-on-delivery request.";
+ const details=byId("orderDetails");
+ details.textContent=buildWhatsAppMessage(order).replace(/\*/g,"");
+ details.style.whiteSpace="pre-wrap";
+ byId("whatsappOrderBtn").classList.remove("hidden");
+ byId("whatsappOrderBtn").onclick=()=>{
+  const u="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(buildWhatsAppMessage(stagedCashOrder));
+  window.open(u,"_blank","noopener,noreferrer");
+  try{localStorage.setItem("vishal_tiffin_last_order",JSON.stringify(stagedCashOrder));localStorage.setItem("vishal_tiffin_whatsapp_pending","1");}catch{}
+ };
+ byId("successModal").classList.remove("hidden");
+}
+async function placeOrder(e){
+ e.preventDefault();
+ if(stripeBusy)return;
+ stripeNotice("");
+ const form=byId("checkoutForm");
+ if(!form.reportValidity()||!cart.length)return;
+ if(attempt()){
+  closeCheckout();paymentPanel("You have an existing payment attempt. Check its status before starting another order.");
+  setPaymentActions(!verifiedPaid,!!verifiedPaid);scrollPaymentPanel();return;
+ }
+ const entered=byId("couponInput").value.trim().toUpperCase();
+ if(entered&&entered!==appliedCoupon?.code){
+  stripeNotice("Apply or remove the coupon before continuing.",true);return;
+ }
+ // Keep the original direct WhatsApp workflow for ordinary COD orders.
+ const cashRequested=byId("liveCod").checked;
+ if(cashRequested&&!appliedCoupon){
+  byId("whatsappOrderBtn").onclick=sendLastOrderToWhatsApp;
+  return placeCashOrder(e);
+ }
+ if(location.origin!==LIVE_SITE){stripeNotice("Use the Cloudflare website for coupons and online payments.",true);return;}
+ if(!cashRequested&&!liveAvailable){
+  stripeNotice("Online payment is currently unavailable. Choose cash on delivery.",true);return;
+ }
+ setBusy(true);
+ let payload;
+ try{
+  const customer=currentCustomer(),items=cartPayload(),coupon=appliedCoupon?.code||"";
+  const q=await paymentRequest("/quote",{items,coupon});
+  checkQuote(q,appliedCoupon?.percent||0);
+  if(cashRequested){showCashWithCoupon(normalizedOrder(q,customer));return;}
+  payload={requestId:crypto.randomUUID(),token:randomToken(),items,coupon,expectedTotal:q.total,customer};
+  try{keepAttempt(payload);}catch{throw Error("Browser storage is unavailable. Payment was not started.");}
+  const result=await paymentRequest("/create-checkout-session",payload);
+  await handleResult(result,true);
+ }catch(e){
+  stripeNotice(e.message,true);
+  if(payload&&attempt()){
+   // Release a stored attempt only after a definite rejection and a confirmed missing order.
+   if([400,409,413,415].includes(e.status)||(e.status===503&&e.message==="Online payment is not available yet. Please use cash on delivery.")){
+    try{
+     const state=await paymentRequest("/payment-status",{requestId:payload.requestId,token:payload.token});
+     await handleResult(state,false);
+    }catch(checkError){
+     if(checkError.status===404){clearAttempt();setPaymentActions(false);}
+     else{paymentPanel("Payment status uncertain. Use the recovery buttons.");setPaymentActions(true);}
+    }
+   }else{
+    paymentPanel("Payment could not start or its status is uncertain. Resume or check the same payment attempt.");
+    setPaymentActions(true);
+   }
+  }
+ }finally{setBusy(false);}
+}
+function initLivePayments(){
+ if(location.pathname.replace(/\/+$/,"")==="/admin"||new URLSearchParams(location.search).has("admin"))return;
+ refreshLiveAvailability();
+ if(location.origin!==LIVE_SITE)return;
+ const query=new URLSearchParams(location.search);
+ if(attempt()){
+  setPaymentActions(true);
+  paymentPanel(query.get("payment")==="cancel"?"Checkout cancelled. Check the existing attempt before creating a new order.":"Checking your existing payment…");
+  paymentAction("check");
+ }else if(query.has("payment")){
+  paymentPanel("No matching payment reference in this browser tab. If you paid, contact the shop to verify your Stripe payment. Do not pay again yet.");
+  setPaymentActions(false);
  }
 }
 
@@ -1432,5 +1743,6 @@ body.admin-mode{background:#090909!important}
 })();
 </script>
 
+<script>initLivePayments();</script>
 </body>
 </html>
