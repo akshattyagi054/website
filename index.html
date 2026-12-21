@@ -415,6 +415,11 @@ button, .category-card, #menuGrid article, a[href], .quick-pick-card {
         <label class="block"><span class="text-sm font-bold">Landmark</span><input id="customerLandmark" class="mt-2 w-full border rounded-xl px-4 py-3" placeholder="Optional"></label>
         <label class="block"><span class="text-sm font-bold">Order notes</span><input id="customerNotes" class="mt-2 w-full border rounded-xl px-4 py-3" placeholder="Less spicy, etc."></label>
       </div>
+      <label class="block">
+        <span class="text-sm font-bold">Food allergies (optional)</span>
+        <textarea id="customerAllergies" rows="2" maxlength="300" class="mt-2 w-full border rounded-xl px-4 py-3 outline-none focus:border-red-400" placeholder="e.g. peanuts, milk, eggs or wheat" aria-describedby="allergyHelp"></textarea>
+        <span id="allergyHelp" class="block text-sm text-gray-600 mt-2">If you have a food allergy, please <a href="tel:+447733838621" class="font-bold text-red-600 underline">call us</a> before ordering to discuss allergens and cross-contact. Only enter relevant food allergy details. We will share these with the shop as part of your order.</span>
+      </label>
       <div class="rounded-2xl bg-green-50 border border-green-200 p-5"><div class="font-black text-green-800">🚚 £1.50 Delivery Charge</div><p class="text-sm text-green-700 mt-1">Delivery is £1.50 for orders of £20 or less and free above £20 (before coupons).</p></div>
       <div class="rounded-2xl border border-gray-200 p-5">
         <label for="couponInput" class="block text-sm font-black">Have a coupon code?</label>
@@ -860,6 +865,10 @@ function buildWhatsAppMessage(order){
  if(order.paymentIntent)lines.push("Merchant: verify this reference and the order in Stripe/D1 before preparing.");
  lines.push(`*Customer:* ${order.name}`);
  lines.push(`*Phone:* ${order.phone}`);
+ if(order.allergies){
+  lines.push(`⚠️ *FOOD ALLERGIES:* ${order.allergies}`);
+  lines.push("Shop: confirm allergy requirements and suitability with the customer before preparing.");
+ }
  lines.push("");
  lines.push("*ORDER ITEMS*");
  order.items.forEach(x => lines.push(`• ${x.qty} × ${x.name} — ${money(x.qty*x.price)}`));
@@ -932,6 +941,7 @@ function placeCashOrder(e){
    number:orderNo,name,phone,address,
    landmark:document.getElementById("customerLandmark").value.trim(),
    notes:document.getElementById("customerNotes").value.trim(),
+   allergies:document.getElementById("customerAllergies").value.trim(),
    items:cart.map(x=>({id:x.id,name:String(x.name||"Item"),price:Number(x.price)||0,qty:Number(x.qty)||1})),
    foodTotal,couponCode:appliedCoupon?appliedCoupon.code:null,couponPercent:appliedCoupon?appliedCoupon.percent:0,discount,delivery,total:foodTotal-discount+delivery,
    payment:"Cash on Delivery",time:new Date().toLocaleString("en-GB")
@@ -956,6 +966,7 @@ function placeCashOrder(e){
    cart=[];appliedCoupon=null;
    try{save();}catch(_){try{localStorage.removeItem("vishal_tiffin_cart");}catch(__){} updateCartCount();}
   renderCart();
+  document.getElementById("customerAllergies").value="";
   closeCheckout();
   setTimeout(showWhatsAppConfirmation,900);
  } catch(err) {
@@ -1062,10 +1073,10 @@ function checkQuote(q,percent){
 function currentCustomer(){
  const data={name:byId("customerName").value.trim(),phone:byId("customerPhone").value.trim(),
    address:byId("customerAddress").value.trim(),landmark:byId("customerLandmark").value.trim(),
-   notes:byId("customerNotes").value.trim()};
+   notes:byId("customerNotes").value.trim(),allergies:byId("customerAllergies").value.trim()};
  if(!data.name||!data.phone||!data.address)throw Error("Please complete your name, phone and delivery address.");
  if(data.name.length>100||data.phone.length>40||data.address.length>500||
-    data.landmark.length>150||data.notes.length>300)throw Error("Please shorten the customer or order details.");
+    data.landmark.length>150||data.notes.length>300||data.allergies.length>300)throw Error("Please shorten the customer or order details.");
  return data;
 }
 function stripeRedirect(url){
@@ -1078,6 +1089,7 @@ function resetCartAfterOrder(){
  try{save();}catch{try{localStorage.removeItem("vishal_tiffin_cart");}catch{}updateCartCount();}
  renderCart();closeCheckout();
  byId("couponInput").value="";
+ byId("customerAllergies").value="";
  byId("couponMessage").textContent="";
  byId("removeCouponButton").classList.add("hidden");
 }
@@ -1085,7 +1097,7 @@ function normalizedOrder(order,customer=order){
  return {
   number:order.number||("VT"+crypto.randomUUID()),
   name:customer.name,phone:customer.phone,address:customer.address,
-  landmark:customer.landmark,notes:customer.notes,
+  landmark:customer.landmark,notes:customer.notes,allergies:customer.allergies||"",
   items:order.items.map(x=>({name:x.name,price:x.pence/100,qty:x.qty})),
   foodTotal:order.subtotal/100,couponCode:order.code||null,couponPercent:order.percent,
   discount:order.discount/100,delivery:order.delivery/100,total:order.total/100,
@@ -1198,6 +1210,9 @@ async function placeOrder(e){
   const customer=currentCustomer(),items=cartPayload(),coupon=appliedCoupon?.code||"";
   const q=await paymentRequest("/quote",{items,coupon});
   checkQuote(q,appliedCoupon?.percent||0);
+  if(!cashRequested&&customer.allergies&&q.allergiesSupported!==true){
+   throw Error("Online checkout cannot save food allergy details right now. Please call the shop before ordering.");
+  }
   if(cashRequested){showCashWithCoupon(normalizedOrder(q,customer));return;}
   payload={requestId:crypto.randomUUID(),token:randomToken(),items,coupon,expectedTotal:q.total,customer};
   try{keepAttempt(payload);}catch{throw Error("Browser storage is unavailable. Payment was not started.");}
