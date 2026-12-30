@@ -891,6 +891,20 @@ function renderCart(){
  <div class="text-center text-xs text-gray-400 mt-3">🚚 £1.50 delivery on orders £20 or less · FREE delivery above £20<div class="mt-2 text-center text-xs font-bold text-amber-700">🥤 Free drink automatically added at £30+</div></div>`:"";
 }
 let shopPopupReturnFocus=null, checkoutOpening=false;
+// Tuesday is a mandatory shop day off in Rugby, independent of browser timezone,
+// database availability and any manual "Force open" override.
+function isUKTuesday(date=new Date()){
+ return new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",weekday:"short"}).format(date)==="Tue";
+}
+function tuesdayClosedState(){
+ return {open:false,reason:"We’re closed today (Tuesday)",statusText:"It’s our weekly day off. We’ll be back on Wednesday! Feel free to browse our menu and save your cart for tomorrow."};
+}
+function blockTuesdayCheckout(){
+ if(!isUKTuesday())return false;
+ const state=tuesdayClosedState();
+ showShopClosedPopup(state.reason,state.statusText);
+ return true;
+}
 function showShopClosedPopup(title,detail){
  const banner=document.getElementById("shopStatusBanner");
  if(!banner){alert(title+" "+detail);return;}
@@ -908,16 +922,18 @@ function closeShopClosedPopup(){
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("shopStatusBanner")?.classList.contains("visible")){e.preventDefault();closeShopClosedPopup();}});
 function canPlaceOrderNow(){
+ if(blockTuesdayCheckout())return false;
  if(typeof window.vtCanOrderNow==="function")return window.vtCanOrderNow();
  showShopClosedPopup("Unable to check opening hours","Please try again in a moment. You can still browse the menu and save your cart.");
  return false;
 }
 async function startCheckout(){
  if(!cart.length||checkoutOpening)return;
+ if(blockTuesdayCheckout())return;
  checkoutOpening=true;
  try{
   const open=typeof window.vtRefreshOrderAvailability==="function"?await window.vtRefreshOrderAvailability():canPlaceOrderNow();
-  if(!open)return;
+  if(!open||blockTuesdayCheckout())return;
   if(pendingCartRefs.length){toast("Your saved cart is still loading. Please try again shortly.");return;}
   if(!cart.length)return;
   closeCart();document.getElementById("checkoutSummary").innerHTML=summaryHTML();
@@ -1540,12 +1556,12 @@ body.admin-mode{background:#090909!important}
      </section>
      <section id="adm-hours" class="adm-section">
       <h2 class="text-2xl font-black mb-2">Shop timings</h2><div class="adm-card mb-4">
-       <label class="block text-sm mb-3">Manual shop status<select id="admManualStatus" class="adm-input mt-1"><option value="auto">Automatic schedule</option><option value="open">Force open</option><option value="closed">Force closed</option></select></label>
+       <label class="block text-sm mb-3">Manual shop status<select id="admManualStatus" class="adm-input mt-1"><option value="auto">Automatic schedule</option><option value="open">Force open (except Tuesdays)</option><option value="closed">Force closed</option></select></label>
        <label class="block text-sm mb-3">Closed message<input id="admClosedMessage" class="adm-input mt-1" value="We’re Temporarily Closed"></label>
        <button class="adm-btn gold" onclick="vtSaveShopSettings()">Save shop status</button>
       </div><div class="adm-card"><h3 class="font-black text-lg mb-3">Weekly schedule (UK time)</h3><div id="admHoursRows" class="space-y-2"></div><button class="adm-btn gold mt-4" onclick="vtSaveHours()">Save weekly timings</button></div>
       <div class="adm-card mt-4 space-y-3">
-       <div><h3 class="font-black text-lg">Weekly day-off popup message</h3><p class="adm-muted text-sm mt-1">Edit the wording shown when a customer tries to check out while the shop is closed. Weekday names update automatically.</p></div>
+       <div><h3 class="font-black text-lg">Weekly day-off popup message</h3><p class="adm-muted text-sm mt-1">Edit the wording shown on other weekly closure days. Tuesday always uses the fixed weekly day-off message.</p></div>
        <label class="block text-sm">Popup heading<input id="weeklyClosedTitleInput" class="adm-input mt-1" value="We’re closed on {closedDay}"></label>
        <label class="block text-sm">Popup message<textarea id="weeklyClosedMessageInput" class="adm-input mt-1" rows="3">It’s our weekly day off. We’ll be back open on {nextOpenDay}, and you can place your order again then.</textarea></label>
        <p class="adm-muted text-xs">Placeholders: <b>{closedDay}</b> = current closed weekday; <b>{nextOpenDay}</b> = next day the shop opens.</p>
@@ -1691,11 +1707,11 @@ body.admin-mode{background:#090909!important}
  async function vtLoadHours(){
   const {data,error}=await vtSupabase.from("opening_hours").select("*").order("day_of_week");if(error){console.error(error);return;}
   const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  $("admHoursRows").innerHTML=(data||[]).map(x=>`<div class="grid grid-cols-[100px_1fr_1fr_80px] gap-2 items-center"><b class="text-sm">${days[x.day_of_week]}</b><input class="adm-input" type="time" id="vtOpen${x.day_of_week}" value="${x.opens_at||"10:00"}" ${x.is_closed?"disabled":""}><input class="adm-input" type="time" id="vtClose${x.day_of_week}" value="${x.closes_at||"22:00"}" ${x.is_closed?"disabled":""}><label class="text-xs flex gap-1 items-center"><input type="checkbox" id="vtOff${x.day_of_week}" ${x.is_closed?"checked":""} onchange="vtToggleDay(${x.day_of_week},this.checked)"> Closed</label></div>`).join("");
+  $("admHoursRows").innerHTML=(data||[]).map(x=>Number(x.day_of_week)===2?{...x,is_closed:true}:x).map(x=>`<div class="grid grid-cols-[100px_1fr_1fr_80px] gap-2 items-center"><b class="text-sm">${days[x.day_of_week]}</b><input class="adm-input" type="time" id="vtOpen${x.day_of_week}" value="${x.opens_at||"10:00"}" ${x.is_closed?"disabled":""}><input class="adm-input" type="time" id="vtClose${x.day_of_week}" value="${x.closes_at||"22:00"}" ${x.is_closed?"disabled":""}><label class="text-xs flex gap-1 items-center"><input type="checkbox" id="vtOff${x.day_of_week}" ${x.is_closed?"checked":""} ${Number(x.day_of_week)===2?"disabled":""} onchange="vtToggleDay(${x.day_of_week},this.checked)"> Closed</label></div>`).join("");
  }
  window.vtToggleDay=function(day,closed){$("vtOpen"+day).disabled=closed;$("vtClose"+day).disabled=closed;};
  window.vtSaveHours=async function(){
-  const rows=[];for(let d=0;d<7;d++){const closed=$("vtOff"+d).checked;rows.push({day_of_week:d,is_closed:closed,opens_at:closed?null:$("vtOpen"+d).value,closes_at:closed?null:$("vtClose"+d).value});}
+  const rows=[];for(let d=0;d<7;d++){const closed=d===2||$("vtOff"+d).checked;rows.push({day_of_week:d,is_closed:closed,opens_at:closed?null:$("vtOpen"+d).value,closes_at:closed?null:$("vtClose"+d).value});}
   const {error}=await vtSupabase.from("opening_hours").upsert(rows);if(error)alert(error.message);else{await vtCheckShop();alert("Weekly schedule saved. The customer-facing closed-day message has been updated.");}
  };
  async function vtLoadSettings(){
@@ -1766,11 +1782,12 @@ body.admin-mode{background:#090909!important}
  };
  function ukNowParts(date){const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(date);return Object.fromEntries(parts.map(p=>[p.type,p.value]));}
  function vtShopState(now=new Date()){
+  if(isUKTuesday(now))return tuesdayClosedState();
   if(!vtShopSnapshot||Date.now()-vtShopSnapshot.loadedAt>90000)return {open:false,reason:"Unable to check opening hours",statusText:"Please try again in a moment. You can still browse the menu and save your cart.",unavailable:true};
   const {settings,hours,closures,copyMap}=vtShopSnapshot;
   const p=ukNowParts(now),day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p.weekday),mins=Number(p.hour)*60+Number(p.minute);
   const dayNames=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  const closedDays=(hours||[]).filter(x=>x.is_closed).map(x=>Number(x.day_of_week)).sort((a,b)=>a-b);
+  const closedDays=[...new Set([2,...(hours||[]).filter(x=>x.is_closed).map(x=>Number(x.day_of_week))])].sort((a,b)=>a-b);
   const closedNames=closedDays.map(d=>dayNames[d]);
   const closedLabel=closedNames.length===1?`Closed every ${closedNames[0]}`:closedNames.length===2?`Closed every ${closedNames[0]} and ${closedNames[1]}`:closedNames.length>2?`Closed every ${closedNames.slice(0,-1).join(", ")} and ${closedNames[closedNames.length-1]}`:"";
   const heroClosed=$("weeklyClosedHero"),footerClosed=$("weeklyClosedFooter"),cardTitle=$("weeklyClosedCardTitle"),cardText=$("weeklyClosedCardText");
@@ -1844,6 +1861,7 @@ body.admin-mode{background:#090909!important}
   return false;
  };
  window.vtRefreshOrderAvailability=async function(){
+  if(blockTuesdayCheckout())return false;
   await vtCheckShop();
   return window.vtCanOrderNow();
  };
